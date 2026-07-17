@@ -1,0 +1,24 @@
+# Calendario general de obligaciones del despacho
+# El agente de cumplimiento lo cruza con las obligaciones de cada expediente.
+
+obligaciones_generales:
+  - clave: pagos_provisionales_isr_iva
+    descripcion: Pagos provisionales ISR e IVA (personas morales y físicas con actividad)
+    periodicidad: mensual
+    dia_limite: 17
+  - clave: cuotas_imss
+    descripcion: Cuotas obrero-patronales IMSS
+    periodicidad: mensual
+    dia_limite: 17
+  - clave: declaracion_anual_pm
+    descripcion: Declaración anual personas morales
+    periodicidad: anual
+    mes_limite: 3
+  - clave: declaracion_anual_pf
+    descripcion: Declaración anual personas físicas
+    periodicidad: anual
+    mes_limite: 4
+  - clave: diot
+    descripcion: Declaración informativa de operaciones con terceros
+    periodicidad: mensual
+    dia_limite: 31

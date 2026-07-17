@@ -1,0 +1,14 @@
+cuenta,nombre,tipo,naturaleza
+101,Caja,activo,deudora
+102,Bancos,activo,deudora
+105,Clientes,activo,deudora
+118,IVA acreditable,activo,deudora
+201,Proveedores,pasivo,acreedora
+209,IVA trasladado,pasivo,acreedora
+216,Impuestos por pagar,pasivo,acreedora
+301,Capital social,capital,acreedora
+401,Ingresos,resultados,acreedora
+501,Costo de ventas,resultados,deudora
+601,Gastos de operación,resultados,deudora
+602,Gastos financieros,resultados,deudora
+701,Otros ingresos,resultados,acreedora

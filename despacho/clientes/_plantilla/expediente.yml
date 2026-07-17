@@ -1,0 +1,47 @@
+# Expediente del cliente — plantilla
+# Copia esta carpeta al dar de alta un cliente (o usa: bin/contatia cliente alta)
+
+datos_fiscales:
+  rfc: ""
+  razon_social: ""
+  regimen_fiscal: ""          # p. ej. 601 General de Ley Personas Morales
+  codigo_postal: ""
+  actividad_principal: ""
+
+obligaciones:
+  # - clave: ISR mensual
+  #   periodicidad: mensual
+  #   dia_limite: 17
+  - clave: ""
+    periodicidad: ""
+    dia_limite: 0
+
+cuentas_bancarias:
+  # - alias: BBVA-1234
+  #   banco: BBVA
+  #   numero: "0123456789"
+  #   moneda: MXN
+  - alias: ""
+    banco: ""
+    numero: ""
+    moneda: MXN
+
+responsables:
+  contadora_en_jefe: ""
+  contacto_cliente:
+    nombre: ""
+    correo: ""
+    telefono: ""
+
+autorizaciones:
+  # Quién puede aprobar qué (separación preparación/aprobación)
+  aprueba_entregables: contadora_en_jefe
+  aprueba_pagos: exclusivamente_humano
+  umbral_materialidad_mxn: 10000   # montos mayores siempre escalan
+
+politicas_contables: politicas.md
+catalogo_cuentas: catalogo-cuentas.csv
+
+servicio:
+  modelo: contabilidad_ia        # contabilidad_ia | controller_fraccional | fractional_cfo
+  fecha_alta: ""

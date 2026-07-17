@@ -1,0 +1,18 @@
+# Python
+__pycache__/
+*.pyc
+*.egg-info/
+
+# Datos operativos del despacho (información real de clientes: no se versiona)
+despacho/clientes/*
+!despacho/clientes/_plantilla/
+despacho/bitacora/*.jsonl
+despacho/tareas/*.json
+dashboard/index.html
+
+# Grafo generado por graphify
+graphify-out/
+
+# Archivos temporales
+*.tmp
+.DS_Store

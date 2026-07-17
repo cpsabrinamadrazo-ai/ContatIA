@@ -1,0 +1,193 @@
+#!/usr/bin/env python3
+"""contatia — CLI del despacho contable ContatIA.
+
+Herramienta estilo Unix: cada subcomando hace una cosa, es componible y
+deja evidencia en la bitácora. Ejecuta `contatia --help` o
+`contatia <comando> --help` para ver las opciones de cada uno.
+"""
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "lib"))
+
+from contatia import bancos, bitacora, cfdi, clientes, conciliacion, dashboard, polizas, reportes, tareas
+
+
+def _salida(obj):
+    print(json.dumps(obj, ensure_ascii=False, indent=2, default=str))
+
+
+def cmd_cliente_alta(a):
+    exp = clientes.alta(a.rfc, a.nombre, a.regimen or "", a.modelo)
+    _salida({"ok": True, "cliente": exp["datos_fiscales"]})
+
+
+def cmd_cliente_lista(a):
+    _salida(clientes.lista())
+
+
+def cmd_importar_cfdi(a):
+    _salida(cfdi.importar(a.archivos, a.cliente, a.periodo))
+
+
+def cmd_importar_banco(a):
+    _salida(bancos.importar(a.archivo, a.cliente, a.periodo, a.cuenta))
+
+
+def cmd_conciliar(a):
+    r = conciliacion.conciliar(a.cliente, a.periodo)
+    _salida(r["resumen"] | {"escalamientos": r["escalamientos"]})
+
+
+def cmd_polizas(a):
+    r = polizas.proponer(a.cliente, a.periodo)
+    _salida({"polizas": len(r["polizas"]), "cuadrada": r["cuadrada"],
+             "total_cargos": r["total_cargos"], "total_abonos": r["total_abonos"]})
+
+
+def cmd_reporte(a):
+    r = reportes.generar(a.cliente, a.periodo)
+    _salida(r)
+
+
+def cmd_dashboard(a):
+    ruta = dashboard.generar()
+    _salida({"ok": True, "dashboard": ruta})
+
+
+def cmd_tareas_crear(a):
+    _salida(tareas.crear(a.titulo, a.cliente or "", a.periodo or "", a.agente or ""))
+
+
+def cmd_tareas_mover(a):
+    _salida(tareas.mover(a.id, a.estado, aprobado_por=a.aprobado_por or ""))
+
+
+def cmd_tareas_lista(a):
+    _salida(tareas.lista(a.estado or "", a.cliente or ""))
+
+
+def cmd_bitacora(a):
+    _salida(bitacora.leer(a.cliente or "", a.periodo or "", a.limite))
+
+
+def cmd_cierre(a):
+    """Orquesta el flujo completo de cierre mensual (Nivel 2, sin aprobar)."""
+    cliente, periodo = a.cliente, a.periodo
+    t = tareas.crear(f"Cierre contable {periodo}", cliente, periodo, "orquestador")
+    resultado = {"tarea": t["id"]}
+    try:
+        tareas.mover(t["id"], "en_ejecucion")
+        conc = conciliacion.conciliar(cliente, periodo)
+        resultado["conciliacion"] = conc["resumen"]
+        resultado["polizas"] = polizas.proponer(cliente, periodo)
+        resultado["reporte"] = reportes.generar(cliente, periodo)
+        tareas.mover(t["id"], "en_revision")
+        if conc["escalamientos"]["requiere_decision_humana"] or not resultado["polizas"]["cuadrada"]:
+            tareas.mover(t["id"], "requiere_decision_humana")
+            resultado["estado_final"] = "requiere_decision_humana"
+        else:
+            resultado["estado_final"] = "en_revision"
+    except FileNotFoundError as e:
+        tareas.mover(t["id"], "esperando_informacion")
+        resultado["estado_final"] = "esperando_informacion"
+        resultado["motivo"] = str(e)
+    _salida(resultado)
+
+
+def construir_parser():
+    p = argparse.ArgumentParser(prog="contatia", description=__doc__,
+                                formatter_class=argparse.RawDescriptionHelpFormatter)
+    sub = p.add_subparsers(dest="comando", required=True)
+
+    sp = sub.add_parser("cliente", help="Alta y consulta de clientes")
+    ssub = sp.add_subparsers(dest="accion", required=True)
+    a = ssub.add_parser("alta", help="Da de alta un cliente nuevo")
+    a.add_argument("--rfc", required=True)
+    a.add_argument("--nombre", required=True)
+    a.add_argument("--regimen", default="")
+    a.add_argument("--modelo", default="contabilidad_ia",
+                   choices=["contabilidad_ia", "controller_fraccional", "fractional_cfo"])
+    a.set_defaults(func=cmd_cliente_alta)
+    a = ssub.add_parser("lista", help="Lista los clientes del despacho")
+    a.set_defaults(func=cmd_cliente_lista)
+
+    sp = sub.add_parser("importar", help="Importa CFDI o estados de cuenta")
+    ssub = sp.add_subparsers(dest="accion", required=True)
+    a = ssub.add_parser("cfdi", help="Importa XML o ZIP de CFDI 4.0")
+    a.add_argument("archivos", nargs="+")
+    a.add_argument("--cliente", required=True)
+    a.add_argument("--periodo", required=True, help="AAAA-MM")
+    a.set_defaults(func=cmd_importar_cfdi)
+    a = ssub.add_parser("banco", help="Importa un estado de cuenta (CSV/Excel)")
+    a.add_argument("archivo")
+    a.add_argument("--cliente", required=True)
+    a.add_argument("--periodo", required=True)
+    a.add_argument("--cuenta", required=True, help="Alias de la cuenta, p. ej. BBVA-1234")
+    a.set_defaults(func=cmd_importar_banco)
+
+    a = sub.add_parser("conciliar", help="Concilia movimientos bancarios con CFDI")
+    a.add_argument("--cliente", required=True)
+    a.add_argument("--periodo", required=True)
+    a.set_defaults(func=cmd_conciliar)
+
+    a = sub.add_parser("polizas", help="Propone pólizas y balanza del periodo")
+    a.add_argument("--cliente", required=True)
+    a.add_argument("--periodo", required=True)
+    a.set_defaults(func=cmd_polizas)
+
+    a = sub.add_parser("reporte", help="Genera el reporte financiero del periodo")
+    a.add_argument("--cliente", required=True)
+    a.add_argument("--periodo", required=True)
+    a.set_defaults(func=cmd_reporte)
+
+    a = sub.add_parser("dashboard", help="Regenera dashboard/index.html")
+    a.set_defaults(func=cmd_dashboard)
+
+    a = sub.add_parser("cierre", help="Ejecuta el flujo completo de cierre mensual")
+    a.add_argument("--cliente", required=True)
+    a.add_argument("--periodo", required=True)
+    a.set_defaults(func=cmd_cierre)
+
+    sp = sub.add_parser("tareas", help="Tareas del despacho con estados controlados")
+    ssub = sp.add_subparsers(dest="accion", required=True)
+    a = ssub.add_parser("crear")
+    a.add_argument("--titulo", required=True)
+    a.add_argument("--cliente")
+    a.add_argument("--periodo")
+    a.add_argument("--agente")
+    a.set_defaults(func=cmd_tareas_crear)
+    a = ssub.add_parser("mover")
+    a.add_argument("--id", required=True)
+    a.add_argument("--estado", required=True, choices=tareas.ESTADOS)
+    a.add_argument("--aprobado-por", help="Nombre de quien aprueba (obligatorio para estado=aprobada)")
+    a.set_defaults(func=cmd_tareas_mover)
+    a = ssub.add_parser("lista")
+    a.add_argument("--estado")
+    a.add_argument("--cliente")
+    a.set_defaults(func=cmd_tareas_lista)
+
+    a = sub.add_parser("bitacora", help="Consulta la bitácora del despacho")
+    a.add_argument("--cliente")
+    a.add_argument("--periodo")
+    a.add_argument("--limite", type=int, default=50)
+    a.set_defaults(func=cmd_bitacora)
+
+    return p
+
+
+def main():
+    parser = construir_parser()
+    args = parser.parse_args()
+    try:
+        args.func(args)
+    except (FileNotFoundError, ValueError, FileExistsError) as e:
+        print(json.dumps({"ok": False, "error": str(e)}, ensure_ascii=False, indent=2), file=sys.stderr)
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()
